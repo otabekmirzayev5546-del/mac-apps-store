@@ -1,0 +1,2581 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>AuraMac — MacBook Flagman Ilovalari va 3D Katalog</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"Inter"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#0b0c0f',
+            charcoal: '#14161b',
+            platinum: '#f5f5f7',
+            silver: '#9aa1ad',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =====================================================================
+       MINIMALIST OBSIDIAN & APPLE LIQUID GLASS DESIGN SYSTEM
+       ===================================================================== */
+    :root {
+      --bg-primary: #0b0c0f;
+      --bg-secondary: #14161b;
+      --glass-surface: rgba(255, 255, 255, 0.05);
+      --glass-elevated: rgba(22, 24, 30, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --specular-edge: linear-gradient(135deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.02) 45%, rgba(255,255,255,0.12) 100%);
+      --glass-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #1c1f27 0%, #0b0c0f 65%, #07080a 100%);
+      color: #f5f5f7;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Fullscreen 3D Entry Portal Overlay */
+    #entryPortal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 42%, #3a3f4a 0%, #14161b 68%, #0b0c0f 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1), transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #entryPortal.portal-exiting {
+      opacity: 0;
+      transform: scale(1.22);
+      pointer-events: none;
+    }
+
+    #portalCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #portalCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* Ambient Continuous 3D Canvas Inside Storefront */
+    #ambientStoreCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    /* Apple Liquid Glass Surfaces */
+    .liquid-glass {
+      position: relative;
+      background: var(--glass-surface);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.35s ease,
+                  box-shadow 0.35s ease,
+                  background-color 0.35s ease;
+    }
+
+    .liquid-glass::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: var(--specular-edge);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .liquid-glass-elevated {
+      position: relative;
+      background: var(--glass-elevated);
+      backdrop-filter: blur(36px) saturate(200%);
+      -webkit-backdrop-filter: blur(36px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 32px 96px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .liquid-glass-elevated::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: var(--specular-edge);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* Interactive 3D Tilt Cards */
+    .tilt-card {
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .tilt-card:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    /* Tactile Buttons & Inputs */
+    .liquid-btn {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    .liquid-btn:active {
+      transform: scale(0.96);
+    }
+
+    .liquid-input {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f5f5f7;
+      backdrop-filter: blur(14px);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .liquid-input::placeholder {
+      color: #717784;
+    }
+    .liquid-input:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.42);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+    }
+    .liquid-input option {
+      background: #14161b;
+      color: #f5f5f7;
+    }
+
+    /* Scroll Reveal Animations */
+    .scroll-reveal {
+      opacity: 0;
+      transform: translateY(24px) scale(0.985);
+      transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .scroll-reveal.revealed {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @keyframes modalSpring {
+      0% { opacity: 0; transform: scale(0.94) translateY(16px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal {
+      animation: modalSpring 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes subtlePulse {
+      0%, 100% { opacity: 0.85; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.025); }
+    }
+    .portal-cta-pulse {
+      animation: subtlePulse 2.8s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(154, 161, 173, 0.3); border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-white selection:text-black pb-28 md:pb-14">
+
+  <!-- =====================================================================
+       1. FULLSCREEN 3D METALLIC APPLE LOGO ENTRY PORTAL
+       ===================================================================== -->
+  <div id="entryPortal" role="dialog" aria-label="3D Apple Kirish Portali">
+    <canvas id="portalCanvas"></canvas>
+
+    <!-- Overlay Top & Bottom Minimalist UI -->
+    <div class="relative z-10 pointer-events-none flex flex-col items-center justify-between h-full w-full py-10 sm:py-12 px-5 text-center select-none">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-semibold tracking-[0.22em] uppercase text-[#dadde3] bg-white/5 border border-white/15 backdrop-blur-md">
+          macOS Pro Ecosystem
+        </span>
+        <h2 id="portalBrandTitle" class="text-white font-bold text-xl sm:text-2xl tracking-tight">AuraMac</h2>
+      </div>
+
+      <div class="space-y-3.5 pointer-events-auto">
+        <button
+          type="button"
+          onclick="enterStoreFromPortal()"
+          class="portal-cta-pulse group px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/25 backdrop-blur-xl text-xs sm:text-sm font-semibold tracking-wider uppercase transition-all flex items-center gap-3 mx-auto shadow-2xl">
+          <span>Ilovalarni ko‘rish</span>
+          <svg class="w-4 h-4 text-[#dadde3] group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M5 12h14m-7-7 7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <p class="text-[12px] text-[#9aa1ad] tracking-wide">
+          Logotip ustiga bosing · Aylantirish uchun suring · G‘ildirak bilan yaqinlashtiring
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       2. CONTINUOUS AMBIENT 3D BACKGROUND CANVAS INSIDE STOREFRONT
+       ===================================================================== -->
+  <canvas id="ambientStoreCanvas" aria-hidden="true"></canvas>
+
+  <!-- =====================================================================
+       3. MAIN STOREFRONT APPLICATION SHELL
+       ===================================================================== -->
+  <div id="mainAppShell" class="relative z-10 opacity-0 transition-opacity duration-700">
+
+    <!-- Floating Liquid Glass Navbar -->
+    <header class="sticky top-3 z-40 px-3 sm:px-6 max-w-7xl mx-auto">
+      <nav class="liquid-glass rounded-2xl sm:rounded-3xl px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
+        <!-- Brand + Interactive Mini 3D Apple Emblem Button -->
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onclick="reopenPortal()"
+            title="3D Apple portaliga qaytish"
+            class="liquid-btn relative w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 flex items-center justify-center overflow-hidden shrink-0 shadow-lg">
+            <canvas id="navMini3dCanvas" class="w-full h-full pointer-events-none"></canvas>
+          </button>
+
+          <div class="truncate">
+            <div class="flex items-center gap-2">
+              <span id="brandTitle" class="font-bold text-lg sm:text-xl tracking-tight text-[#f5f5f7] truncate">AuraMac</span>
+              <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-widest bg-white/10 text-[#dadde3] border border-white/15">
+                Pro Store
+              </span>
+            </div>
+            <p id="brandTagline" class="text-[11px] sm:text-xs text-[#9aa1ad] truncate">
+              MacBook flagman ilovalari va o‘rnatish video qo‘llanmalari
+            </p>
+          </div>
+        </div>
+
+        <!-- Center Navigation Tabs (Desktop) -->
+        <div class="hidden md:flex items-center gap-1.5 p-1 rounded-2xl bg-white/5 border border-white/10">
+          <button
+            type="button"
+            onclick="switchView('store')"
+            id="navStoreBtn"
+            class="px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-[#0b0c0f] shadow-sm">
+            Katalog
+          </button>
+          <button
+            type="button"
+            onclick="switchView('purchases')"
+            id="navPurchasesBtn"
+            class="px-4 py-2 rounded-xl text-sm font-semibold transition-all text-[#9aa1ad] hover:text-white flex items-center gap-2">
+            <span>Mening ilovalarim</span>
+            <span id="navPurchaseBadge" class="px-2.5 py-0.5 text-xs rounded-full bg-sky-400/15 text-sky-300 border border-sky-400/25 font-bold">
+              Xaridlar: 0 ta ilova
+            </span>
+          </button>
+        </div>
+
+        <!-- Right Controls: Google Account Badge & Discreet Admin Button -->
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="authHeaderSlot">
+            <!-- Populated dynamically by JS -->
+          </div>
+
+          <button
+            type="button"
+            onclick="openAdminGate()"
+            title="Admin boshqaruv paneli"
+            class="liquid-btn h-10 px-3 sm:px-3.5 rounded-xl liquid-glass flex items-center justify-center gap-2 text-xs font-semibold text-[#dadde3] hover:text-white">
+            <svg class="w-4 h-4 text-[#9aa1ad]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span class="hidden sm:inline">Admin</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-6 sm:pt-8 space-y-8">
+
+      <!-- ==================== VIEW 1: CATALOG STOREFRONT ==================== -->
+      <section id="storeView" class="space-y-8">
+
+        <!-- Hero Section with Live 3D Floating Apple Emblem -->
+        <div class="liquid-glass rounded-3xl p-6 sm:p-10 relative overflow-hidden scroll-reveal revealed">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <!-- Left Hero Copy -->
+            <div class="lg:col-span-7 space-y-5 z-10">
+              <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 text-[#dadde3] border border-white/15">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                <span>Apple Silicon M1 / M2 / M3 / M4 &amp; Intel Universal</span>
+              </div>
+
+              <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.12] text-[#f5f5f7]">
+                MacBook uchun eng sara <span class="text-[#9aa1ad]">flagman ilovalar</span> va video qo‘llanmalar
+              </h1>
+
+              <p class="text-sm sm:text-base text-[#9aa1ad] max-w-2xl leading-relaxed">
+                Har bir ilova to‘plamida tekshirilgan rasmiy o‘rnatish fayllari (<code class="px-1.5 py-0.5 rounded bg-white/10 text-xs font-mono text-[#f5f5f7]">.dmg / .pkg</code>), aktivatsiya modullari hamda bosqichma-bosqich HD video qo‘llanmalar jamlangan.
+              </p>
+
+              <!-- Action Row -->
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <a href="#catalogSection" class="liquid-btn px-6 py-3.5 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-sm shadow-lg flex items-center gap-2">
+                  <span>Katalogni ko‘rish</span>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path d="M5 12h14m-7-7 7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                </a>
+
+                <button
+                  type="button"
+                  onclick="switchView('purchases')"
+                  class="liquid-btn px-5 py-3.5 rounded-2xl liquid-glass font-semibold text-sm flex items-center gap-2.5 text-[#f5f5f7]">
+                  <span>Mening xaridlarim:</span>
+                  <span id="heroPurchaseCounter" class="px-2.5 py-0.5 rounded-full bg-sky-400/15 text-sky-300 border border-sky-400/25 font-bold text-xs">
+                    0 ta ilova
+                  </span>
+                </button>
+              </div>
+
+              <!-- User Account Status Strip -->
+              <div id="heroAccountBanner" class="liquid-glass rounded-2xl p-4">
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+
+            <!-- Right Hero Live 3D Floating Apple Emblem Stage -->
+            <div class="lg:col-span-5 flex flex-col items-center justify-center relative">
+              <div class="relative w-full h-64 sm:h-80 rounded-3xl bg-white/[0.02] border border-white/10 overflow-hidden flex items-center justify-center">
+                <canvas id="hero3dCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+                <div class="absolute bottom-3 inset-x-3 flex items-center justify-between text-[11px] text-[#9aa1ad] px-3 py-1.5 rounded-xl bg-black/35 backdrop-blur-md border border-white/10 pointer-events-none">
+                  <span>Interaktiv 3D macOS</span>
+                  <span>Aylantirish uchun suring</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Catalog Filter & Search Bar -->
+        <div id="catalogSection" class="space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 scroll-reveal">
+            <div id="categoryFilters" class="flex items-center gap-2 overflow-x-auto pb-1">
+              <!-- Categories rendered by JS -->
+            </div>
+
+            <div class="relative w-full md:w-80 shrink-0">
+              <svg class="w-4 h-4 text-[#9aa1ad] absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                type="text"
+                id="searchInput"
+                oninput="handleSearch(this.value)"
+                placeholder="Ilova nomini qidiring..."
+                class="liquid-input w-full pl-10 pr-4 py-2.5 rounded-2xl text-sm"
+              />
+            </div>
+          </div>
+
+          <!-- Applications Grid -->
+          <div id="appsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- Cards rendered by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: MY PURCHASED APPS LIBRARY ==================== -->
+      <section id="purchasesView" class="hidden space-y-6">
+        <div class="liquid-glass rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="text-2xl font-bold text-[#f5f5f7]">Mening ilovalarim</h2>
+              <span id="libraryHeaderBadge" class="px-3 py-0.5 rounded-full text-xs font-bold bg-sky-400/15 text-sky-300 border border-sky-400/25">
+                Xaridlar: 0 ta ilova
+              </span>
+            </div>
+            <p id="libraryAccountSubtitle" class="text-sm text-[#9aa1ad]">
+              Sotib olingan barcha ilova fayllari va video qo‘llanmalaringiz shu yerda saqlanadi.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onclick="switchView('store')"
+              class="liquid-btn px-5 py-2.5 rounded-xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] text-xs sm:text-sm font-bold">
+              + Katalogga o‘tish
+            </button>
+          </div>
+        </div>
+
+        <div id="purchasedList" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Purchased apps rendered by JS -->
+        </div>
+      </section>
+
+      <!-- Minimalist Footer -->
+      <footer class="mt-14 liquid-glass rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9aa1ad] scroll-reveal">
+        <div class="flex items-center gap-2">
+          <span id="footerBrandName" class="font-semibold text-[#f5f5f7]">AuraMac</span>
+          <span>•</span>
+          <span>MacBook flagman ilovalari va video qo‘llanmalar platformasi</span>
+        </div>
+        <div class="flex items-center gap-5">
+          <button type="button" onclick="reopenPortal()" class="hover:text-white transition-colors">
+            3D Portal
+          </button>
+          <button type="button" onclick="openAdminGate()" class="hover:text-white transition-colors">
+            Admin
+          </button>
+          <a id="footerSupportLink" href="https://t.me/" target="_blank" rel="noopener" class="hover:text-white transition-colors font-medium">
+            Telegram Yordam
+          </a>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Mobile Bottom Floating Dock -->
+    <div class="md:hidden fixed bottom-3 inset-x-3 z-40">
+      <div class="liquid-glass-elevated rounded-2xl p-1.5 flex items-center justify-around shadow-2xl">
+        <button
+          type="button"
+          onclick="switchView('store')"
+          id="mobStoreBtn"
+          class="flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-white text-[#0b0c0f]">
+          <span>Katalog</span>
+        </button>
+        <button
+          type="button"
+          onclick="switchView('purchases')"
+          id="mobPurchasesBtn"
+          class="flex-1 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-[#9aa1ad]">
+          <span>Ilovalarim</span>
+          <span id="mobPurchaseBadge" class="px-1.5 py-0.5 rounded-full bg-sky-400/20 text-sky-300 text-[10px] font-bold">0</span>
+        </button>
+        <button
+          type="button"
+          onclick="handleMobileAccountAction()"
+          id="mobAuthBtn"
+          class="flex-1 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-[#9aa1ad]">
+          <span>Google Kirish</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: GOOGLE ACCOUNT SIGN-IN & PROFILE DRAWER
+       ===================================================================== -->
+  <div id="googleAuthModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="liquid-glass-elevated animate-modal w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-white flex items-center justify-center shadow-md shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-lg text-[#f5f5f7]">Google orqali kirish</h3>
+            <p class="text-xs text-[#9aa1ad]">Xaridlar va fayllarni shaxsiy akkauntga bog‘lash</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('googleAuthModal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <p class="text-xs text-[#9aa1ad] leading-relaxed">
+        Gmail manzilingiz bilan tizimga kiring. Sotib olingan barcha ilovalar soni, o‘rnatish fayllari va video qo‘llanmalar akkauntingizda doimiy saqlanadi.
+      </p>
+
+      <!-- Quick Demo Account Button -->
+      <button
+        type="button"
+        onclick="quickDemoGoogleSignIn()"
+        class="liquid-btn w-full py-2.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-[#f5f5f7] flex items-center justify-between">
+        <span>Tezkor sinov akkaunti bilan kirish (demo.mac@gmail.com)</span>
+        <span class="text-sky-300">Kirish →</span>
+      </button>
+
+      <!-- Saved Google Accounts -->
+      <div id="recentGoogleAccounts" class="space-y-2 hidden">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-[#9aa1ad]">Avval foydalanilgan akkauntlar</p>
+        <div id="recentGoogleList" class="space-y-2"></div>
+      </div>
+
+      <!-- Custom Gmail Sign-in Form -->
+      <form onsubmit="submitGoogleAccountSignIn(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Ismingiz *</label>
+          <input type="text" id="googleNameInput" required placeholder="Masalan: Sardor Alimov" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Gmail manzilingiz *</label>
+          <input type="email" id="googleEmailInput" required placeholder="username@gmail.com" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+        </div>
+        <button type="submit" class="liquid-btn w-full py-3 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          <span>Google akkaunt bilan davom etish</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: APP BUNDLE DETAILS, FILES & VIDEO TUTORIALS
+       ===================================================================== -->
+  <div id="appDetailModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md">
+    <div class="liquid-glass-elevated animate-modal w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 space-y-6">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          <img id="detailImg" src="" alt="" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-white/15 shadow-lg shrink-0" />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="detailCategory" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-[#dadde3]"></span>
+              <span id="detailCompat" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/5 text-[#9aa1ad]"></span>
+            </div>
+            <h3 id="detailTitle" class="text-xl sm:text-2xl font-bold mt-1 text-[#f5f5f7] truncate"></h3>
+            <p id="detailPrice" class="text-lg font-extrabold mt-0.5 text-sky-300"></p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('appDetailModal')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0">
+          ✕
+        </button>
+      </div>
+
+      <p id="detailDesc" class="text-sm text-[#9aa1ad] leading-relaxed"></p>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="font-bold text-xs uppercase tracking-wider text-[#9aa1ad]">
+            To‘plam tarkibi (<span id="detailFileCount">0</span> ta fayl va video qo‘llanma)
+          </h4>
+          <span id="detailLockStatus" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+        </div>
+
+        <div id="detailFilesList" class="space-y-2.5"></div>
+      </div>
+
+      <div id="detailFooterActions" class="pt-2 flex flex-col sm:flex-row gap-3"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: UZBEKISTAN PAYMENT CHECKOUT (CLICK UP, PAYME, UZUM, PAYNET)
+       ===================================================================== -->
+  <div id="paymentModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
+    <div class="liquid-glass-elevated animate-modal w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] overflow-y-auto p-5 sm:p-7 space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-[#9aa1ad]">Tezkor to‘lov tizimi</span>
+          <h3 class="text-xl font-bold text-[#f5f5f7]">To‘lov ilovasini tanlang</h3>
+        </div>
+        <button type="button" onclick="closeModal('paymentModal')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- App & Price Summary -->
+      <div class="liquid-glass rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs text-[#9aa1ad]">Tanlangan ilova:</p>
+          <p id="payAppName" class="font-bold text-base text-[#f5f5f7] truncate"></p>
+        </div>
+        <div class="text-right shrink-0">
+          <p class="text-xs text-[#9aa1ad]">To‘lov summasi:</p>
+          <p id="payAppAmount" class="font-extrabold text-lg text-sky-300"></p>
+        </div>
+      </div>
+
+      <!-- Payment Providers Grid -->
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" onclick="selectProvider('click')" data-provider="click" class="provider-btn liquid-glass rounded-2xl p-3.5 text-left border-2 border-white transition-all">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-base text-sky-400">CLICK Up</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+          </div>
+          <p class="text-[11px] text-[#9aa1ad] mt-1">Karta va summa avto-kiritiladi</p>
+        </button>
+
+        <button type="button" onclick="selectProvider('payme')" data-provider="payme" class="provider-btn liquid-glass rounded-2xl p-3.5 text-left border-2 border-transparent transition-all">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-base text-teal-400">Payme</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-white/20"></span>
+          </div>
+          <p class="text-[11px] text-[#9aa1ad] mt-1">Tezkor P2P / Checkout o‘tish</p>
+        </button>
+
+        <button type="button" onclick="selectProvider('uzum')" data-provider="uzum" class="provider-btn liquid-glass rounded-2xl p-3.5 text-left border-2 border-transparent transition-all">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-base text-indigo-300">Uzum Bank</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-white/20"></span>
+          </div>
+          <p class="text-[11px] text-[#9aa1ad] mt-1">Uzcard / Humo tezkor o‘tkazma</p>
+        </button>
+
+        <button type="button" onclick="selectProvider('paynet')" data-provider="paynet" class="provider-btn liquid-glass rounded-2xl p-3.5 text-left border-2 border-transparent transition-all">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-base text-emerald-400">Paynet</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-white/20"></span>
+          </div>
+          <p class="text-[11px] text-[#9aa1ad] mt-1">Ilovaga avtomatik yo‘naltirish</p>
+        </button>
+      </div>
+
+      <!-- Titanium Recipient Card Info -->
+      <div class="rounded-2xl p-4 bg-gradient-to-br from-[#1b1e26] via-[#14161b] to-[#0b0c0f] text-white border border-white/15 space-y-3 shadow-2xl">
+        <div class="flex items-center justify-between text-xs text-[#9aa1ad]">
+          <span id="selectedProviderLabel" class="font-medium text-[#dadde3]">CLICK Up ilovasiga uzatildi</span>
+          <span class="px-2 py-0.5 rounded bg-white/10 text-[10px] uppercase tracking-wider">Avto-to‘ldirilgan</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 bg-white/5 rounded-xl p-3 border border-white/10">
+          <div>
+            <p class="text-[11px] text-[#9aa1ad]">Qabul qiluvchi karta raqami:</p>
+            <p id="payMerchantCard" class="font-mono font-bold text-base sm:text-lg tracking-wider mt-0.5 text-[#f5f5f7]">8600 0000 0000 0000</p>
+            <p id="payMerchantOwner" class="text-xs text-[#9aa1ad] mt-0.5">AURAMAC</p>
+          </div>
+          <button type="button" onclick="copyCardNumber()" class="liquid-btn px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold shrink-0">
+            Nusxalash
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between text-xs bg-white/5 rounded-xl px-3 py-2.5 border border-white/10">
+          <span class="text-[#9aa1ad]">Aniq o‘tkazma summasi:</span>
+          <span id="payExactAmountBox" class="font-bold text-sm text-sky-300">0 so‘m</span>
+        </div>
+      </div>
+
+      <!-- Redirect & Confirm Actions -->
+      <div class="space-y-2.5">
+        <a
+          id="bankDeepLinkBtn"
+          href="#"
+          target="_blank"
+          rel="noopener"
+          onclick="handleLaunchBankApp()"
+          class="liquid-btn w-full py-3.5 px-4 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-sm flex items-center justify-center gap-2 shadow-lg">
+          <span id="launchBtnText">CLICK Up ilovasini ochish</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </a>
+
+        <button
+          type="button"
+          onclick="completePaymentAndAutoDownload()"
+          class="liquid-btn w-full py-3.5 px-4 rounded-2xl bg-sky-400 hover:bg-sky-300 text-[#0b0c0f] font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path d="M20 6 9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span>To‘lovni tasdiqlash — Fayllarni avtomatik yuklash</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: ADMIN LOGIN GATE (ZERO PASSWORD HINTS ANYWHERE!)
+       ===================================================================== -->
+  <div id="adminLoginModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="liquid-glass-elevated animate-modal w-full max-w-sm rounded-3xl p-6 sm:p-7 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center">
+            <svg class="w-5 h-5 text-[#f5f5f7]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-lg text-[#f5f5f7]">Admin panel</h3>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('adminLoginModal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">✕</button>
+      </div>
+
+      <form onsubmit="submitAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold mb-1.5 text-[#9aa1ad]">Parol</label>
+          <input
+            type="password"
+            id="adminPasswordInput"
+            required
+            autocomplete="current-password"
+            class="liquid-input w-full px-4 py-3 rounded-2xl text-sm tracking-widest"
+          />
+          <p id="adminLoginError" class="text-xs text-[#dadde3] mt-2 hidden"></p>
+        </div>
+
+        <button type="submit" class="liquid-btn w-full py-3 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-sm shadow-lg">
+          Kirish
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 5: ADMIN DASHBOARD (CATALOG, SITE SETTINGS, SECURITY)
+       ===================================================================== -->
+  <div id="adminDashboardModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-lg">
+    <div class="liquid-glass-elevated animate-modal w-full max-w-5xl rounded-t-3xl sm:rounded-3xl h-[93vh] flex flex-col overflow-hidden">
+      <!-- Top Bar -->
+      <div class="px-5 sm:px-7 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+          <h2 class="font-bold text-lg sm:text-xl text-[#f5f5f7]">Admin Boshqaruv Paneli</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="logoutAdmin()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 text-[#dadde3] hover:bg-white/20">
+            Chiqish
+          </button>
+          <button type="button" onclick="closeModal('adminDashboardModal')" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="px-5 sm:px-7 py-3 border-b border-white/10 flex items-center gap-2 overflow-x-auto shrink-0">
+        <button type="button" onclick="switchAdminTab('apps')" id="adminTabApps" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-[#0b0c0f]">
+          Ilovalar va Fayllar
+        </button>
+        <button type="button" onclick="switchAdminTab('settings')" id="adminTabSettings" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/5 text-[#dadde3]">
+          Sayt nomi &amp; Karta raqami
+        </button>
+        <button type="button" onclick="switchAdminTab('security')" id="adminTabSecurity" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/5 text-[#dadde3]">
+          Xavfsizlik
+        </button>
+      </div>
+
+      <!-- Tab Panels -->
+      <div class="p-5 sm:p-7 overflow-y-auto flex-1 space-y-6">
+
+        <!-- TAB A: APP CATALOG & BUNDLE MANAGER -->
+        <div id="adminPanelApps" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 liquid-glass rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 id="appFormHeading" class="font-bold text-base text-[#f5f5f7]">Yangi ilova qo‘shish</h3>
+              <button type="button" onclick="resetAppForm()" id="cancelEditBtn" class="hidden text-xs font-semibold text-sky-300 underline">
+                + Yangi qo‘shish
+              </button>
+            </div>
+
+            <form onsubmit="saveAppFromAdmin(event)" class="space-y-4">
+              <input type="hidden" id="editAppId" value="" />
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Ilova nomi *</label>
+                  <input type="text" id="formAppName" required placeholder="Final Cut Pro 11" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Narxi (so‘mda) *</label>
+                  <input type="number" id="formAppPrice" required min="1000" step="1000" placeholder="95000" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Kategoriya</label>
+                  <select id="formAppCategory" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                    <option value="Video">Video</option>
+                    <option value="Dizayn">Dizayn</option>
+                    <option value="Audio">Audio</option>
+                    <option value="Ofis">Ofis</option>
+                    <option value="Tizim">Tizim</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Versiya / Chip mosligi</label>
+                  <input type="text" id="formAppCompat" value="Apple Silicon M1–M4 / Intel" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <label class="block text-xs font-semibold text-[#dadde3]">Ilova rasmi (URL yoki qurilmadan yuklash)</label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input type="text" id="formAppImage" placeholder="https://... rasm havolasi" class="liquid-input flex-1 px-3.5 py-2.5 rounded-xl text-sm" />
+                  <label class="liquid-btn cursor-pointer px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center justify-center shrink-0">
+                    <span>Rasm yuklash</span>
+                    <input type="file" accept="image/*" onchange="handleImageUpload(event)" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Qisqacha tavsif *</label>
+                <textarea id="formAppDesc" rows="2" required placeholder="Ilova imkoniyatlari haqida..." class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm"></textarea>
+              </div>
+
+              <!-- Multi-File & Video Guide Builder -->
+              <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 class="font-bold text-xs uppercase tracking-wider text-[#f5f5f7]">O‘rnatish fayllari va video qo‘llanmalar</h4>
+                    <p class="text-[11px] text-[#9aa1ad]">Har bir ilova ichiga alohida fayl yoki video qo‘llanma qo‘shing / olib tashlang</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="addFileRowToBuilder('O‘rnatish fayli')" class="liquid-btn px-2.5 py-1.5 rounded-xl bg-white text-[#0b0c0f] text-xs font-bold">
+                      + Fayl
+                    </button>
+                    <button type="button" onclick="addFileRowToBuilder('Video qo‘llanma (HD)')" class="liquid-btn px-2.5 py-1.5 rounded-xl bg-sky-400 text-[#0b0c0f] text-xs font-bold">
+                      + Video
+                    </button>
+                  </div>
+                </div>
+                <div id="bundleBuilderList" class="space-y-2.5"></div>
+              </div>
+
+              <button type="submit" class="liquid-btn w-full py-3 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-extrabold text-sm shadow-lg">
+                Saqlash va katalogga chiqarish
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-5 space-y-3">
+            <h3 class="font-bold text-base text-[#f5f5f7]">Katalogdagi ilovalar (<span id="adminAppsCount">0</span>)</h3>
+            <div id="adminAppsList" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- TAB B: SITE SETTINGS (BRAND NAME & CARD NUMBER) -->
+        <div id="adminPanelSettings" class="hidden max-w-2xl">
+          <form onsubmit="saveSiteSettings(event)" class="liquid-glass rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-lg text-[#f5f5f7]">Sayt nomi va to‘lov karta sozlamalari</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Sayt nomi *</label>
+                <input type="text" id="setSiteName" required class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Qisqa shior</label>
+                <input type="text" id="setSiteTagline" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-[#dadde3]">To‘lov qabul qiluvchi karta raqami *</label>
+                <input type="text" id="setCardNumber" required maxlength="19" placeholder="8600 1234 5678 9012" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Karta egasi (F.I.Sh) *</label>
+                <input type="text" id="setCardOwner" required placeholder="ISM FAMILIYA" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm uppercase" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Telegram yordam havolasi</label>
+              <input type="url" id="setTelegramUrl" placeholder="https://t.me/username" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            </div>
+
+            <button type="submit" class="liquid-btn px-6 py-3 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-sm">
+              O‘zgarishlarni saqlash
+            </button>
+          </form>
+        </div>
+
+        <!-- TAB C: SECURITY SETTINGS -->
+        <div id="adminPanelSecurity" class="hidden max-w-xl space-y-5">
+          <form onsubmit="changeAdminPassword(event)" class="liquid-glass rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-lg text-[#f5f5f7]">Admin parolini o‘zgartirish</h3>
+            <p class="text-xs text-[#9aa1ad]">
+              Yangi parol kamida 6 ta belgidan iborat bo‘lishi kerak.
+            </p>
+
+            <div>
+              <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Amaldagi parol *</label>
+              <input type="password" id="secCurrentPass" required class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Yangi parol *</label>
+              <input type="password" id="secNewPass" required minlength="6" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1 text-[#dadde3]">Yangi parolni tasdiqlang *</label>
+              <input type="password" id="secConfirmPass" required minlength="6" class="liquid-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            </div>
+
+            <button type="submit" class="liquid-btn px-6 py-3 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-sm">
+              Parolni yangilash
+            </button>
+          </form>
+
+          <div class="liquid-glass rounded-2xl p-5 flex items-center justify-between gap-4">
+            <div>
+              <h4 class="font-bold text-sm text-[#f5f5f7]">Boshlang‘ich 6 ta flagman ilovani tiklash</h4>
+              <p class="text-xs text-[#9aa1ad]">Standart katalogni qayta yuklaydi.</p>
+            </div>
+            <button type="button" onclick="resetDemoCatalog()" class="liquid-btn px-4 py-2 rounded-xl bg-white/10 text-[#dadde3] hover:bg-white/20 text-xs font-bold shrink-0">
+              Tiklash
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications Container -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-[60] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <script>
+    /* =====================================================================
+       1. STORAGE KEYS & SHA-256 HASHING
+       ===================================================================== */
+    const STORAGE_KEYS = {
+      SETTINGS: 'auramac_pro_settings_v1',
+      APPS: 'auramac_pro_apps_v1',
+      USER: 'auramac_pro_user_v1',
+      USER_LIST: 'auramac_pro_user_list_v1',
+      PURCHASES_MAP: 'auramac_pro_purchases_v1',
+      ADMIN_HASH: 'auramac_pro_admin_hash_v1'
+    };
+
+    async function hashString(str) {
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str + '_auramac_salt_2026'));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (e) {}
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    const DEFAULT_SETTINGS = {
+      siteName: 'AuraMac',
+      tagline: 'MacBook flagman ilovalari va o‘rnatish video qo‘llanmalari',
+      cardNumber: '8600 4929 8812 4510',
+      cardOwner: 'AURAMAC DIGITAL',
+      telegramUrl: 'https://t.me/'
+    };
+
+    function createTitaniumIcon(code, c1, c2) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${c1}"/>
+            <stop offset="100%" stop-color="${c2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="240" height="240" rx="54" fill="url(#bg)"/>
+        <rect x="10" y="10" width="220" height="220" rx="46" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2.5"/>
+        <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#f5f5f7" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="64">${code}</text>
+      </svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_APPS = [
+      {
+        id: 'app-fcp',
+        name: 'Final Cut Pro 11.1',
+        category: 'Video',
+        price: 95000,
+        compatibility: 'Apple Silicon M1–M4 / macOS 14+',
+        image: createTitaniumIcon('FCP', '#2a2d36', '#111318'),
+        description: 'MacBook uchun eng tezkor professional video montaj tizimi. Magnetic Timeline, AI ob’ekt kuzatuvi, ProRes tezlashtirish va rang korreksiyasi to‘liq ishlaydi.',
+        files: [
+          { id: 'fcp-1', name: 'Final_Cut_Pro_11.1_macOS.dmg', type: 'O‘rnatish fayli', size: '3.8 GB', url: '' },
+          { id: 'fcp-2', name: 'Pro_Video_Formats_Pack.pkg', type: 'Qo‘shimcha kodeklar', size: '185 MB', url: '' },
+          { id: 'fcp-3', name: 'FCP_Ornatish_Video_Qollanma.mp4', type: 'Video qo‘llanma (HD)', size: '240 MB', url: '' }
+        ]
+      },
+      {
+        id: 'app-ps',
+        name: 'Adobe Photoshop 2026',
+        category: 'Dizayn',
+        price: 85000,
+        compatibility: 'Apple Silicon M1–M4 & Intel',
+        image: createTitaniumIcon('Ps', '#1e2736', '#0d1118'),
+        description: 'Grafik dizayn va foto tahrirlash flagmani. Camera Raw filtrlari, Neural vositalar, Smart Object va yuqori aniqlikdagi retush funksiyalari bilan.',
+        files: [
+          { id: 'ps-1', name: 'Adobe_Photoshop_2026_Universal.dmg', type: 'O‘rnatish fayli', size: '4.2 GB', url: '' },
+          { id: 'ps-2', name: 'AntiCC_Activation_Module.pkg', type: 'Aktivatsiya moduli', size: '42 MB', url: '' },
+          { id: 'ps-3', name: 'Photoshop_MacBook_Ornatish_Darsi.mp4', type: 'Video qo‘llanma (HD)', size: '310 MB', url: '' }
+        ]
+      },
+      {
+        id: 'app-logic',
+        name: 'Logic Pro 11',
+        category: 'Audio',
+        price: 90000,
+        compatibility: 'Apple Silicon M1–M4 / macOS 13.5+',
+        image: createTitaniumIcon('LP', '#33363f', '#14161b'),
+        description: 'Musiqa yozish, aranjirovka va mastering studiyasi. Session Players, Stem Splitter va barcha professional sintezator kutubxonalari bilan.',
+        files: [
+          { id: 'lp-1', name: 'Logic_Pro_11_Full_macOS.dmg', type: 'O‘rnatish fayli', size: '1.6 GB', url: '' },
+          { id: 'lp-2', name: 'Logic_Pro_Ornatish_Video.mp4', type: 'Video qo‘llanma (HD)', size: '195 MB', url: '' }
+        ]
+      },
+      {
+        id: 'app-premiere',
+        name: 'Adobe Premiere Pro 2026',
+        category: 'Video',
+        price: 85000,
+        compatibility: 'Apple Silicon M1–M4 & Intel',
+        image: createTitaniumIcon('Pr', '#252336', '#100f18'),
+        description: 'Kino va YouTube montaji uchun sanoat standarti. Lumetri Color, Auto Reframe, tezkor eksport va barcha effekt plaginlari bilan.',
+        files: [
+          { id: 'pr-1', name: 'Adobe_Premiere_Pro_2026.dmg', type: 'O‘rnatish fayli', size: '4.5 GB', url: '' },
+          { id: 'pr-2', name: 'Premiere_Patch_Serializer.pkg', type: 'Aktivatsiya moduli', size: '38 MB', url: '' },
+          { id: 'pr-3', name: 'Premiere_Pro_Ornatish_Video.mp4', type: 'Video qo‘llanma (HD)', size: '280 MB', url: '' }
+        ]
+      },
+      {
+        id: 'app-office',
+        name: 'Microsoft Office 365 Mac',
+        category: 'Ofis',
+        price: 65000,
+        compatibility: 'Barcha MacBook (M1–M4 / Intel)',
+        image: createTitaniumIcon('Of', '#2d2a2e', '#131114'),
+        description: 'Word, Excel, PowerPoint, Outlook va OneNote — umrbod litsenziya faollashtiruvchisi bilan. Internet uzilganda ham to‘liq ishlaydi.',
+        files: [
+          { id: 'of-1', name: 'Microsoft_Office_365_Mac_Installer.pkg', type: 'O‘rnatish fayli', size: '2.4 GB', url: '' },
+          { id: 'of-2', name: 'Volume_License_Serializer.pkg', type: 'Litsenziya fayli', size: '14 MB', url: '' },
+          { id: 'of-3', name: 'Office_Ornatish_Va_Faollashtirish.mp4', type: 'Video qo‘llanma (HD)', size: '140 MB', url: '' }
+        ]
+      },
+      {
+        id: 'app-parallels',
+        name: 'Parallels Desktop Pro 20',
+        category: 'Tizim',
+        price: 80000,
+        compatibility: 'Apple Silicon M1–M4 / macOS 13+',
+        image: createTitaniumIcon('PD', '#232e33', '#0e1316'),
+        description: 'MacBook ichida Windows 11 tizimini qayta yuklamasdan (Coherence rejimida) maksimal tezlikda ishga tushirish dasturi.',
+        files: [
+          { id: 'pd-1', name: 'Parallels_Desktop_Pro_20.dmg', type: 'O‘rnatish fayli', size: '410 MB', url: '' },
+          { id: 'pd-2', name: 'Parallels_Pro_Patch.zip', type: 'Aktivatsiya arxivi', size: '18 MB', url: '' },
+          { id: 'pd-3', name: 'Parallels_Windows11_Ornatish_Video.mp4', type: 'Video qo‘llanma (HD)', size: '265 MB', url: '' }
+        ]
+      }
+    ];
+
+    let state = {
+      settings: { ...DEFAULT_SETTINGS },
+      apps: [],
+      currentUser: null,
+      savedGoogleUsers: [],
+      purchasesMap: {},
+      selectedCategory: 'Barchasi',
+      searchQuery: '',
+      activeDetailAppId: null,
+      activePaymentAppId: null,
+      selectedProvider: 'click',
+      isAdminAuthenticated: false,
+      loginAttempts: 0,
+      lockoutUntil: 0,
+      builderFiles: []
+    };
+
+    /* =====================================================================
+       2. EXACT 3D METALLIC APPLE LOGO BUILDER (USER'S PROVIDED THREE.JS CODE)
+       ===================================================================== */
+    function createStudioEnvMap(renderer) {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 512;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.45, '#8b92a0');
+      grad.addColorStop(0.5, '#2a2d34');
+      grad.addColorStop(1, '#0b0c0f');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 1024, 512);
+      g.fillStyle = '#fff';
+      [
+        [120, 90, 160, 70],
+        [420, 60, 200, 50],
+        [760, 100, 150, 80],
+        [600, 300, 220, 30],
+        [60, 320, 120, 25]
+      ].forEach(([x, y, w, h]) => g.fillRect(x, y, w, h));
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.encoding = THREE.sRGBEncoding;
+      const pm = new THREE.PMREMGenerator(renderer);
+      const env = pm.fromEquirectangular(tex).texture;
+      tex.dispose();
+      pm.dispose();
+      return env;
+    }
+
+    function buildExactAppleLogoMesh(withShadow = true) {
+      // Main body shape (exact bezier curves from user's code)
+      const body = new THREE.Shape();
+      body.moveTo(0, 58);
+      body.bezierCurveTo(10, 70, 30, 74, 42, 64);
+      body.bezierCurveTo(30, 58, 30, 44, 44, 36);
+      body.bezierCurveTo(46, 20, 34, -12, 14, -10);
+      body.bezierCurveTo(8, -9, 4, -6, 0, -6);
+      body.bezierCurveTo(-4, -6, -8, -9, -14, -10);
+      body.bezierCurveTo(-34, -12, -48, 20, -42, 42);
+      body.bezierCurveTo(-38, 62, -16, 76, -4, 64);
+      body.bezierCurveTo(-2, 62, -1, 60, 0, 58);
+
+      // Leaf shape (exact bezier curves from user's code)
+      const leaf = new THREE.Shape();
+      leaf.moveTo(-10, -4);
+      leaf.bezierCurveTo(-8, 8, 4, 14, 16, 14);
+      leaf.bezierCurveTo(16, 4, 6, -6, -10, -4);
+
+      const extrude = (shape, depth, bevel) => new THREE.ExtrudeGeometry(shape, {
+        depth,
+        curveSegments: 80,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel * 0.8,
+        bevelSegments: 16
+      });
+
+      const material = new THREE.MeshPhysicalMaterial({
+        color: 0xdadde3,
+        metalness: 1.0,
+        roughness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 1.4
+      });
+
+      const logo = new THREE.Group();
+      const BODY_DEPTH = 5;
+      const LEAF_DEPTH = 3;
+
+      const bodyMesh = new THREE.Mesh(extrude(body, BODY_DEPTH, 2), material);
+      bodyMesh.castShadow = withShadow;
+
+      const leafMesh = new THREE.Mesh(extrude(leaf, LEAF_DEPTH, 1.2), material);
+      leafMesh.geometry.center();
+      leafMesh.position.set(8, 86, BODY_DEPTH / 2);
+      leafMesh.rotation.z = 0.2;
+      leafMesh.castShadow = withShadow;
+
+      const pivot = new THREE.Group();
+      pivot.add(bodyMesh, leafMesh);
+      const center = new THREE.Box3().setFromObject(pivot).getCenter(new THREE.Vector3());
+      pivot.position.sub(center);
+      logo.add(pivot);
+      return logo;
+    }
+
+    // 2A. Entry Splash 3D Portal Scene
+    function initEntryPortal3D() {
+      const canvas = document.getElementById('portalCanvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      renderer.shadowMap.enabled = true;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+      scene.environment = createStudioEnvMap(renderer);
+
+      // Studio Lighting
+      const key = new THREE.DirectionalLight(0xffffff, 1.2);
+      key.position.set(80, 120, 150);
+      key.castShadow = true;
+      scene.add(key);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+      const rim = new THREE.PointLight(0x7aa7ff, 0.8, 600);
+      rim.position.set(-150, -40, -60);
+      scene.add(rim);
+
+      const logo = buildExactAppleLogoMesh(true);
+      scene.add(logo);
+
+      // Ground Shadow Plane
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(600, 600),
+        new THREE.ShadowMaterial({ opacity: 0.35 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -60;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Responsive Camera Distance for Mobile & Desktop
+      function updatePortalCamera() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        if (w < 640) {
+          camera.position.set(0, 0, 310);
+        } else if (w < 1024) {
+          camera.position.set(0, 0, 260);
+        } else {
+          camera.position.set(0, 0, 230);
+        }
+      }
+      updatePortalCamera();
+      window.addEventListener('resize', updatePortalCamera);
+
+      // Drag, Zoom & Tap-to-Enter Controls
+      let dragging = false;
+      let moved = false;
+      let px = 0;
+      let py = 0;
+
+      canvas.addEventListener('pointerdown', e => {
+        dragging = true;
+        moved = false;
+        px = e.clientX;
+        py = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        if (dragging && !moved) {
+          enterStoreFromPortal();
+        }
+        dragging = false;
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - px;
+        const dy = e.clientY - py;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+        logo.rotation.y += dx * 0.01;
+        logo.rotation.x = Math.max(-0.8, Math.min(0.8, logo.rotation.x + dy * 0.01));
+        px = e.clientX;
+        py = e.clientY;
+      });
+
+      canvas.addEventListener('wheel', e => {
+        camera.position.z = Math.max(130, Math.min(420, camera.position.z + e.deltaY * 0.15));
+        e.preventDefault();
+      }, { passive: false });
+
+      const clock = new THREE.Clock();
+      (function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        if (!dragging) {
+          logo.rotation.y += 0.008;
+          logo.rotation.x *= 0.95;
+        }
+        logo.position.y = Math.sin(t * 1.4) * 4;
+        renderer.render(scene, camera);
+      })();
+    }
+
+    // 2B. Inside-Storefront Hero Interactive 3D Apple Emblem
+    function initHeroStore3D() {
+      const canvas = document.getElementById('hero3dCanvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1000);
+      camera.position.set(0, 0, 210);
+
+      scene.environment = createStudioEnvMap(renderer);
+
+      const key = new THREE.DirectionalLight(0xffffff, 1.25);
+      key.position.set(80, 120, 150);
+      scene.add(key);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+      const rim = new THREE.PointLight(0x7aa7ff, 0.9, 600);
+      rim.position.set(-140, -40, -60);
+      scene.add(rim);
+
+      const heroLogo = buildExactAppleLogoMesh(false);
+      scene.add(heroLogo);
+
+      function resizeHero3D() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          camera.aspect = rect.width / rect.height;
+          camera.updateProjectionMatrix();
+          renderer.setSize(rect.width, rect.height);
+        }
+      }
+      resizeHero3D();
+      window.addEventListener('resize', resizeHero3D);
+
+      let dragging = false;
+      let px = 0;
+      let py = 0;
+      canvas.addEventListener('pointerdown', e => {
+        dragging = true;
+        px = e.clientX;
+        py = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointerup', () => dragging = false);
+      canvas.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        heroLogo.rotation.y += (e.clientX - px) * 0.012;
+        heroLogo.rotation.x = Math.max(-0.7, Math.min(0.7, heroLogo.rotation.x + (e.clientY - py) * 0.012));
+        px = e.clientX;
+        py = e.clientY;
+      });
+
+      const clock = new THREE.Clock();
+      (function animateHero() {
+        requestAnimationFrame(animateHero);
+        const t = clock.getElapsedTime();
+        if (!dragging) {
+          heroLogo.rotation.y += 0.009;
+          heroLogo.rotation.x *= 0.95;
+        }
+        heroLogo.position.y = Math.sin(t * 1.5) * 4.5;
+        renderer.render(scene, camera);
+      })();
+    }
+
+    // 2C. Navbar Mini Live 3D Apple Emblem
+    function initNavbarMini3D() {
+      const canvas = document.getElementById('navMini3dCanvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(48, 48);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 500);
+      camera.position.set(0, 0, 195);
+
+      scene.environment = createStudioEnvMap(renderer);
+      const key = new THREE.DirectionalLight(0xffffff, 1.3);
+      key.position.set(60, 90, 120);
+      scene.add(key);
+
+      const miniLogo = buildExactAppleLogoMesh(false);
+      scene.add(miniLogo);
+
+      (function animateMini() {
+        requestAnimationFrame(animateMini);
+        miniLogo.rotation.y += 0.016;
+        renderer.render(scene, camera);
+      })();
+    }
+
+    // 2D. Continuous Ambient 3D Particles & Orbital Rings Behind Store
+    function initAmbientStore3D() {
+      const canvas = document.getElementById('ambientStoreCanvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.z = 14;
+
+      const ringGeo = new THREE.TorusGeometry(5.2, 0.018, 20, 160);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x9aa1ad, transparent: true, opacity: 0.16 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = Math.PI / 2.6;
+      scene.add(ring);
+
+      const count = 140;
+      const pts = new Float32Array(count * 3);
+      for (let i = 0; i < count * 3; i++) {
+        pts[i] = (Math.random() - 0.5) * 28;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0xdadde3, size: 0.04, transparent: true, opacity: 0.35 });
+      const stars = new THREE.Points(pGeo, pMat);
+      scene.add(stars);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      (function animateAmbient() {
+        requestAnimationFrame(animateAmbient);
+        const t = clock.getElapsedTime();
+        ring.rotation.z = t * 0.08;
+        ring.rotation.y = Math.sin(t * 0.2) * 0.25;
+        stars.rotation.y = t * 0.02;
+        renderer.render(scene, camera);
+      })();
+    }
+
+    function enterStoreFromPortal() {
+      const portal = document.getElementById('entryPortal');
+      const shell = document.getElementById('mainAppShell');
+      if (!portal || portal.classList.contains('portal-exiting')) return;
+
+      portal.classList.add('portal-exiting');
+      shell.classList.remove('opacity-0');
+
+      setTimeout(() => {
+        portal.style.display = 'none';
+        window.dispatchEvent(new Event('resize'));
+      }, 920);
+    }
+
+    function reopenPortal() {
+      const portal = document.getElementById('entryPortal');
+      portal.style.display = 'flex';
+      requestAnimationFrame(() => {
+        portal.classList.remove('portal-exiting');
+      });
+    }
+
+    /* =====================================================================
+       3. SCROLL REVEAL & 3D CARD TILT INTERACTIONS
+       ===================================================================== */
+    let revealObserver = null;
+    function setupScrollReveal() {
+      if (revealObserver) revealObserver.disconnect();
+      revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('revealed');
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+
+      document.querySelectorAll('.scroll-reveal').forEach(el => revealObserver.observe(el));
+    }
+
+    function attach3DCardTilt() {
+      document.querySelectorAll('.tilt-card').forEach(card => {
+        card.onmousemove = (e) => {
+          if (window.innerWidth < 768) return;
+          const rect = card.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width - 0.5;
+          const y = (e.clientY - rect.top) / rect.height - 0.5;
+          card.style.transform = `perspective(900px) rotateY(${x * 7}deg) rotateX(${-y * 7}deg) translateY(-4px)`;
+        };
+        card.onmouseleave = () => {
+          card.style.transform = 'perspective(900px) rotateY(0deg) rotateX(0deg) translateY(0px)';
+        };
+      });
+    }
+
+    /* =====================================================================
+       4. INITIALIZATION & STATE SYNCHRONIZATION
+       ===================================================================== */
+    async function initApp() {
+      // Silently initialize default admin password hash ('admin1234') with zero UI hints
+      if (!localStorage.getItem(STORAGE_KEYS.ADMIN_HASH)) {
+        const defaultHash = await hashString('admin1234');
+        localStorage.setItem(STORAGE_KEYS.ADMIN_HASH, defaultHash);
+      }
+
+      try {
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+        if (s && s.siteName) state.settings = { ...DEFAULT_SETTINGS, ...s };
+      } catch (e) {}
+
+      try {
+        const a = JSON.parse(localStorage.getItem(STORAGE_KEYS.APPS));
+        if (Array.isArray(a) && a.length > 0) {
+          state.apps = a;
+        } else {
+          state.apps = JSON.parse(JSON.stringify(DEFAULT_APPS));
+          saveAppsToStorage();
+        }
+      } catch (e) {
+        state.apps = JSON.parse(JSON.stringify(DEFAULT_APPS));
+      }
+
+      try {
+        const u = JSON.parse(localStorage.getItem(STORAGE_KEYS.USER));
+        if (u && u.email) state.currentUser = u;
+        const ul = JSON.parse(localStorage.getItem(STORAGE_KEYS.USER_LIST));
+        if (Array.isArray(ul)) state.savedGoogleUsers = ul;
+        const pm = JSON.parse(localStorage.getItem(STORAGE_KEYS.PURCHASES_MAP));
+        if (pm && typeof pm === 'object') state.purchasesMap = pm;
+      } catch (e) {}
+
+      applySettingsToUI();
+      renderAuthUI();
+      renderCategories();
+      renderAppsGrid();
+      updatePurchaseCounters();
+      renderPurchasedView();
+      setupScrollReveal();
+
+      // Launch 3D Scenes
+      initEntryPortal3D();
+      initHeroStore3D();
+      initNavbarMini3D();
+      initAmbientStore3D();
+    }
+
+    function getActiveAccountKey() {
+      return state.currentUser ? state.currentUser.email.toLowerCase() : 'guest';
+    }
+
+    function getActivePurchasedIds() {
+      const key = getActiveAccountKey();
+      return Array.isArray(state.purchasesMap[key]) ? state.purchasesMap[key] : [];
+    }
+
+    function savePurchasesMap() {
+      localStorage.setItem(STORAGE_KEYS.PURCHASES_MAP, JSON.stringify(state.purchasesMap));
+    }
+
+    function saveAppsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(state.apps));
+    }
+
+    function saveSettingsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+    }
+
+    function applySettingsToUI() {
+      document.title = `${state.settings.siteName} — MacBook Ilovalari va 3D Katalog`;
+      document.getElementById('brandTitle').textContent = state.settings.siteName;
+      document.getElementById('portalBrandTitle').textContent = state.settings.siteName;
+      document.getElementById('brandTagline').textContent = state.settings.tagline;
+      document.getElementById('footerBrandName').textContent = state.settings.siteName;
+      document.getElementById('footerSupportLink').href = state.settings.telegramUrl || 'https://t.me/';
+    }
+
+    function formatPrice(num) {
+      return Number(num || 0).toLocaleString('uz-UZ') + ' so‘m';
+    }
+
+    /* =====================================================================
+       5. GOOGLE ACCOUNT SIGN-IN & PERSONAL PURCHASE COUNTER
+       ===================================================================== */
+    function handleMobileAccountAction() {
+      if (state.currentUser) {
+        switchView('purchases');
+      } else {
+        openGoogleAuthModal();
+      }
+    }
+
+    function openGoogleAuthModal() {
+      const recentWrap = document.getElementById('recentGoogleAccounts');
+      const recentList = document.getElementById('recentGoogleList');
+
+      if (state.savedGoogleUsers.length > 0) {
+        recentWrap.classList.remove('hidden');
+        recentList.innerHTML = state.savedGoogleUsers.map(u => `
+          <button type="button" onclick="quickSignInGoogle('${u.email.replace(/'/g, "\\'")}')" class="w-full p-2.5 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-between gap-2 text-left transition-colors border border-white/10">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-white text-[#0b0c0f] flex items-center justify-center font-bold text-xs shrink-0">
+                ${u.name.charAt(0).toUpperCase()}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-[#f5f5f7] truncate">${u.name}</p>
+                <p class="text-[11px] text-[#9aa1ad] truncate">${u.email}</p>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold text-sky-300 shrink-0">
+              ${(state.purchasesMap[u.email.toLowerCase()] || []).length} ta ilova
+            </span>
+          </button>
+        `).join('');
+      } else {
+        recentWrap.classList.add('hidden');
+      }
+
+      openModal('googleAuthModal');
+    }
+
+    function quickDemoGoogleSignIn() {
+      completeGoogleSignIn({ name: 'MacBook Pro User', email: 'demo.mac@gmail.com' });
+    }
+
+    function quickSignInGoogle(email) {
+      const found = state.savedGoogleUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
+      if (found) completeGoogleSignIn(found);
+    }
+
+    function submitGoogleAccountSignIn(e) {
+      e.preventDefault();
+      const name = document.getElementById('googleNameInput').value.trim();
+      const email = document.getElementById('googleEmailInput').value.trim().toLowerCase();
+      if (!name || !email) return;
+      completeGoogleSignIn({ name, email });
+    }
+
+    function completeGoogleSignIn(userObj) {
+      state.currentUser = userObj;
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(userObj));
+
+      // Transfer guest purchases into this Google account
+      const emailKey = userObj.email.toLowerCase();
+      const guestList = state.purchasesMap['guest'] || [];
+      if (guestList.length > 0) {
+        const existing = state.purchasesMap[emailKey] || [];
+        state.purchasesMap[emailKey] = Array.from(new Set([...existing, ...guestList]));
+        state.purchasesMap['guest'] = [];
+        savePurchasesMap();
+      }
+
+      if (!state.savedGoogleUsers.some(u => u.email.toLowerCase() === emailKey)) {
+        state.savedGoogleUsers.unshift(userObj);
+        localStorage.setItem(STORAGE_KEYS.USER_LIST, JSON.stringify(state.savedGoogleUsers));
+      }
+
+      closeModal('googleAuthModal');
+      renderAuthUI();
+      updatePurchaseCounters();
+      renderAppsGrid();
+      renderPurchasedView();
+      showToast(`Google akkaunt ulandi: ${userObj.email}`, 'success');
+    }
+
+    function signOutGoogleAccount() {
+      state.currentUser = null;
+      localStorage.removeItem(STORAGE_KEYS.USER);
+      renderAuthUI();
+      updatePurchaseCounters();
+      renderAppsGrid();
+      renderPurchasedView();
+      showToast('Google akkauntdan chiqildi', 'info');
+    }
+
+    function renderAuthUI() {
+      const headerSlot = document.getElementById('authHeaderSlot');
+      const heroBanner = document.getElementById('heroAccountBanner');
+      const mobAuthBtn = document.getElementById('mobAuthBtn');
+      const count = getActivePurchasedIds().length;
+
+      if (state.currentUser) {
+        const initial = state.currentUser.name.charAt(0).toUpperCase();
+        headerSlot.innerHTML = `
+          <div class="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl liquid-glass">
+            <button type="button" onclick="switchView('purchases')" class="flex items-center gap-2 text-left">
+              <div class="w-7 h-7 rounded-full bg-white text-[#0b0c0f] font-extrabold text-xs flex items-center justify-center shrink-0">
+                ${initial}
+              </div>
+              <div class="hidden lg:block leading-tight">
+                <p class="text-xs font-bold text-[#f5f5f7] truncate max-w-[115px]">${state.currentUser.name}</p>
+                <p class="text-[10px] text-sky-300 font-semibold">Xaridlar: ${count} ta ilova</p>
+              </div>
+            </button>
+            <button type="button" onclick="signOutGoogleAccount()" title="Chiqish" class="text-[11px] text-[#9aa1ad] hover:text-white ml-1">
+              ✕
+            </button>
+          </div>
+        `;
+
+        heroBanner.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-2xl bg-white text-[#0b0c0f] font-extrabold text-sm flex items-center justify-center shrink-0">
+                ${initial}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-[#f5f5f7] truncate">${state.currentUser.name}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-400/15 text-sky-300 border border-sky-400/25">Google</span>
+                </div>
+                <p class="text-xs text-[#9aa1ad] truncate">${state.currentUser.email}</p>
+              </div>
+            </div>
+            <button type="button" onclick="switchView('purchases')" class="text-right shrink-0 group">
+              <p class="text-[11px] text-[#9aa1ad]">Sotib olingan</p>
+              <p class="text-sm font-extrabold text-sky-300 group-hover:underline">${count} ta ilova →</p>
+            </button>
+          </div>
+        `;
+
+        if (mobAuthBtn) {
+          mobAuthBtn.innerHTML = `<span class="truncate max-w-[85px] text-[#f5f5f7]">${state.currentUser.name}</span>`;
+        }
+      } else {
+        headerSlot.innerHTML = `
+          <button type="button" onclick="openGoogleAuthModal()" class="liquid-btn h-10 px-3.5 rounded-xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] text-xs font-bold flex items-center gap-2 shadow-sm">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+            <span class="hidden sm:inline">Google orqali kirish</span>
+          </button>
+        `;
+
+        heroBanner.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold text-[#f5f5f7]">Google akkauntingiz bilan kiring</p>
+              <p class="text-xs text-[#9aa1ad] mt-0.5">Sotib olingan ilovalaringiz soni va fayllaringiz profilingizda saqlanadi</p>
+            </div>
+            <button type="button" onclick="openGoogleAuthModal()" class="liquid-btn px-3.5 py-2 rounded-xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] text-xs font-bold shrink-0">
+              Kirish
+            </button>
+          </div>
+        `;
+
+        if (mobAuthBtn) {
+          mobAuthBtn.innerHTML = `<span>Google Kirish</span>`;
+        }
+      }
+    }
+
+    function updatePurchaseCounters() {
+      const count = getActivePurchasedIds().length;
+      document.getElementById('navPurchaseBadge').textContent = `Xaridlar: ${count} ta ilova`;
+      document.getElementById('heroPurchaseCounter').textContent = `${count} ta ilova`;
+      document.getElementById('libraryHeaderBadge').textContent = `Xaridlar: ${count} ta ilova`;
+      document.getElementById('mobPurchaseBadge').textContent = count;
+
+      const sub = document.getElementById('libraryAccountSubtitle');
+      if (state.currentUser) {
+        sub.textContent = `${state.currentUser.name} (${state.currentUser.email}) — jami ${count} ta ilova sotib olingan.`;
+      } else {
+        sub.textContent = `Jami ${count} ta ilova sotib olingan. Barcha qurilmalarda saqlash uchun Google akkauntga kiring.`;
+      }
+      renderAuthUI();
+    }
+
+    /* =====================================================================
+       6. VIEW SWITCHING & CATALOG RENDERING
+       ===================================================================== */
+    function switchView(view) {
+      const storeView = document.getElementById('storeView');
+      const purchasesView = document.getElementById('purchasesView');
+      const navStoreBtn = document.getElementById('navStoreBtn');
+      const navPurchasesBtn = document.getElementById('navPurchasesBtn');
+      const mobStoreBtn = document.getElementById('mobStoreBtn');
+      const mobPurchasesBtn = document.getElementById('mobPurchasesBtn');
+
+      if (view === 'purchases') {
+        storeView.classList.add('hidden');
+        purchasesView.classList.remove('hidden');
+
+        navPurchasesBtn.className = 'px-4 py-2 rounded-xl text-sm font-bold transition-all bg-white text-[#0b0c0f] shadow-sm flex items-center gap-2';
+        navStoreBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all text-[#9aa1ad] hover:text-white';
+
+        mobPurchasesBtn.className = 'flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-white text-[#0b0c0f]';
+        mobStoreBtn.className = 'flex-1 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-[#9aa1ad]';
+
+        renderPurchasedView();
+      } else {
+        purchasesView.classList.add('hidden');
+        storeView.classList.remove('hidden');
+
+        navStoreBtn.className = 'px-4 py-2 rounded-xl text-sm font-bold transition-all bg-white text-[#0b0c0f] shadow-sm';
+        navPurchasesBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold transition-all text-[#9aa1ad] hover:text-white flex items-center gap-2';
+
+        mobStoreBtn.className = 'flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-white text-[#0b0c0f]';
+        mobPurchasesBtn.className = 'flex-1 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-[#9aa1ad]';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCategories() {
+      const categories = ['Barchasi', ...new Set(state.apps.map(a => a.category))];
+      const container = document.getElementById('categoryFilters');
+      container.innerHTML = categories.map(cat => {
+        const active = state.selectedCategory === cat;
+        return `
+          <button
+            type="button"
+            onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+            class="liquid-btn px-4 py-2 rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap ${
+              active
+                ? 'bg-white text-[#0b0c0f] shadow-md'
+                : 'liquid-glass text-[#dadde3] hover:text-white'
+            }">
+            ${cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      state.selectedCategory = cat;
+      renderCategories();
+      renderAppsGrid();
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val.trim().toLowerCase();
+      renderAppsGrid();
+    }
+
+    function renderAppsGrid() {
+      const grid = document.getElementById('appsGrid');
+      const ownedIds = getActivePurchasedIds();
+
+      const filtered = state.apps.filter(app => {
+        const matchCat = state.selectedCategory === 'Barchasi' || app.category === state.selectedCategory;
+        const matchSearch = !state.searchQuery ||
+          app.name.toLowerCase().includes(state.searchQuery) ||
+          app.description.toLowerCase().includes(state.searchQuery) ||
+          app.category.toLowerCase().includes(state.searchQuery);
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full liquid-glass rounded-3xl p-10 text-center space-y-2">
+            <p class="font-bold text-lg text-[#f5f5f7]">Ilova topilmadi</p>
+            <p class="text-sm text-[#9aa1ad]">Boshqa kategoriya yoki qidiruv so‘zini sinab ko‘ring.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((app) => {
+        const isOwned = ownedIds.includes(app.id);
+        const fileCount = (app.files || []).length;
+        return `
+          <article class="scroll-reveal tilt-card liquid-glass rounded-3xl p-5 flex flex-col justify-between gap-5">
+            <div class="space-y-4">
+              <div class="flex items-center gap-3.5 min-w-0">
+                <img src="${app.image}" alt="${app.name}" class="w-16 h-16 rounded-2xl object-cover shadow-md border border-white/15 shrink-0" />
+                <div class="min-w-0">
+                  <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-[#dadde3]">
+                    ${app.category}
+                  </span>
+                  <h3 class="font-bold text-lg leading-snug text-[#f5f5f7] truncate mt-1">${app.name}</h3>
+                  <p class="text-[11px] text-[#9aa1ad] truncate">${app.compatibility}</p>
+                </div>
+              </div>
+
+              <p class="text-xs sm:text-sm text-[#9aa1ad] line-clamp-2 leading-relaxed">
+                ${app.description}
+              </p>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-medium bg-white/5 text-[#dadde3] border border-white/10">
+                  ${fileCount} ta fayl to‘plami
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-medium bg-sky-400/10 text-sky-300 border border-sky-400/20">
+                  ▶ HD Video qo‘llanma
+                </span>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] text-[#9aa1ad]">Narxi</p>
+                <p class="font-extrabold text-base sm:text-lg text-[#f5f5f7]">${formatPrice(app.price)}</p>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="openAppDetail('${app.id}')" class="liquid-btn px-3.5 py-2.5 rounded-xl liquid-glass text-xs font-semibold text-[#f5f5f7]">
+                  Tarkibi
+                </button>
+                ${
+                  isOwned
+                    ? `<button type="button" onclick="openAppDetail('${app.id}')" class="liquid-btn px-4 py-2.5 rounded-xl bg-sky-400 text-[#0b0c0f] font-extrabold text-xs">
+                        ✓ Yuklash
+                      </button>`
+                    : `<button type="button" onclick="openPaymentModal('${app.id}')" class="liquid-btn px-4 py-2.5 rounded-xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-xs shadow-md">
+                        Sotib olish
+                      </button>`
+                }
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      setupScrollReveal();
+      attach3DCardTilt();
+    }
+
+    /* =====================================================================
+       7. APP BUNDLE DETAILS & FILE DOWNLOADS
+       ===================================================================== */
+    function openAppDetail(appId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+      state.activeDetailAppId = appId;
+
+      const isOwned = getActivePurchasedIds().includes(app.id);
+      document.getElementById('detailImg').src = app.image;
+      document.getElementById('detailCategory').textContent = app.category;
+      document.getElementById('detailCompat').textContent = app.compatibility;
+      document.getElementById('detailTitle').textContent = app.name;
+      document.getElementById('detailPrice').textContent = formatPrice(app.price);
+      document.getElementById('detailDesc').textContent = app.description;
+      document.getElementById('detailFileCount').textContent = (app.files || []).length;
+
+      const lockBadge = document.getElementById('detailLockStatus');
+      if (isOwned) {
+        lockBadge.textContent = '✓ Sotib olingan';
+        lockBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-400/15 text-sky-300 border border-sky-400/25';
+      } else {
+        lockBadge.textContent = '🔒 To‘lovdan so‘ng ochiladi';
+        lockBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-white/10 text-[#9aa1ad]';
+      }
+
+      const filesList = document.getElementById('detailFilesList');
+      filesList.innerHTML = (app.files || []).map((file, idx) => {
+        const isVideo = file.name.toLowerCase().endsWith('.mp4') || file.type.toLowerCase().includes('video');
+        return `
+          <div class="liquid-glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center font-bold text-[11px] text-[#f5f5f7] shrink-0">
+                ${isVideo ? '▶ MP4' : 'DMG'}
+              </div>
+              <div class="min-w-0">
+                <p class="font-semibold text-xs sm:text-sm text-[#f5f5f7] truncate">${idx + 1}. ${file.name}</p>
+                <p class="text-[11px] text-[#9aa1ad]">${file.type} • ${file.size || 'Arxiv'}</p>
+              </div>
+            </div>
+            ${
+              isOwned
+                ? `<button type="button" onclick="triggerSingleFileDownload('${app.id}', '${file.id}')" class="liquid-btn px-3.5 py-2 rounded-xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] text-xs font-bold shrink-0">
+                    Yuklash
+                  </button>`
+                : `<span class="text-xs text-[#9aa1ad] shrink-0">🔒 Qulflangan</span>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const footer = document.getElementById('detailFooterActions');
+      if (isOwned) {
+        footer.innerHTML = `
+          <button type="button" onclick="downloadAllAppFiles('${app.id}')" class="liquid-btn flex-1 py-3.5 px-5 rounded-2xl bg-sky-400 hover:bg-sky-300 text-[#0b0c0f] font-extrabold text-sm flex items-center justify-center gap-2">
+            <span>Barcha fayl va video qo‘llanmalarni yuklab olish</span>
+          </button>
+        `;
+      } else {
+        footer.innerHTML = `
+          <button type="button" onclick="closeModal('appDetailModal'); openPaymentModal('${app.id}')" class="liquid-btn flex-1 py-3.5 px-5 rounded-2xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] font-bold text-sm">
+            Sotib olish (${formatPrice(app.price)})
+          </button>
+        `;
+      }
+
+      openModal('appDetailModal');
+    }
+
+    function triggerSingleFileDownload(appId, fileId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+      const file = (app.files || []).find(f => f.id === fileId);
+      if (!file) return;
+
+      if (file.url && (file.url.startsWith('http://') || file.url.startsWith('https://'))) {
+        window.open(file.url, '_blank', 'noopener');
+      } else {
+        const content = [
+          `${state.settings.siteName.toUpperCase()} — RASMIY YUKLAMA PAKETI`,
+          `Ilova: ${app.name}`,
+          `Fayl nomi: ${file.name}`,
+          `Turi: ${file.type}`,
+          `Hajmi: ${file.size || 'Standart'}`,
+          `Moslik: ${app.compatibility}`,
+          ``,
+          `O‘RNATISH YO‘RIQNOMASI:`,
+          `1. Yuklab olingan .dmg yoki .pkg faylni oching.`,
+          `2. Ilovani Applications jildiga ko‘chiring.`,
+          `3. To‘plamdagi HD video qo‘llanmani ko‘rib faollashtiring.`
+        ].join('\n');
+
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${file.name}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+      showToast(`Yuklanmoqda: ${file.name}`, 'success');
+    }
+
+    function downloadAllAppFiles(appId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app || !app.files) return;
+      app.files.forEach((f, idx) => {
+        setTimeout(() => triggerSingleFileDownload(app.id, f.id), idx * 420);
+      });
+    }
+
+    /* =====================================================================
+       8. UZBEKISTAN PAYMENT FLOW & AUTO-DOWNLOAD ON CONFIRM
+       ===================================================================== */
+    function openPaymentModal(appId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+      state.activePaymentAppId = appId;
+
+      document.getElementById('payAppName').textContent = app.name;
+      document.getElementById('payAppAmount').textContent = formatPrice(app.price);
+      document.getElementById('payMerchantCard').textContent = state.settings.cardNumber;
+      document.getElementById('payMerchantOwner').textContent = state.settings.cardOwner;
+      document.getElementById('payExactAmountBox').textContent = formatPrice(app.price);
+
+      selectProvider(state.selectedProvider || 'click');
+      openModal('paymentModal');
+    }
+
+    function selectProvider(provider) {
+      state.selectedProvider = provider;
+      const app = state.apps.find(a => a.id === state.activePaymentAppId);
+      const amount = app ? app.price : 0;
+      const cleanCard = (state.settings.cardNumber || '').replace(/\s+/g, '');
+
+      const names = { click: 'CLICK Up', payme: 'Payme', uzum: 'Uzum Bank', paynet: 'Paynet' };
+
+      document.querySelectorAll('.provider-btn').forEach(btn => {
+        const isSelected = btn.getAttribute('data-provider') === provider;
+        const dot = btn.querySelector('span:last-child');
+        if (isSelected) {
+          btn.classList.add('border-white');
+          btn.classList.remove('border-transparent');
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
+        } else {
+          btn.classList.remove('border-white');
+          btn.classList.add('border-transparent');
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-white/20';
+        }
+      });
+
+      const label = names[provider] || 'CLICK Up';
+      document.getElementById('selectedProviderLabel').textContent = `${label} ilovasiga karta va summa uzatildi`;
+      document.getElementById('launchBtnText').textContent = `${label} ilovasini ochish (${formatPrice(amount)})`;
+
+      const deepLinks = {
+        click: `https://my.click.uz/services/pay?card_number=${encodeURIComponent(cleanCard)}&amount=${amount}`,
+        payme: `https://checkout.paycom.uz/?card=${encodeURIComponent(cleanCard)}&amount=${amount * 100}`,
+        uzum: `https://www.apelsin.uz/open-service?card=${encodeURIComponent(cleanCard)}&amount=${amount}`,
+        paynet: `https://app.paynet.uz/transfer?card=${encodeURIComponent(cleanCard)}&amount=${amount}`
+      };
+
+      document.getElementById('bankDeepLinkBtn').href = deepLinks[provider] || deepLinks.click;
+    }
+
+    function copyCardNumber() {
+      const cleanCard = (state.settings.cardNumber || '').replace(/\s+/g, '');
+      navigator.clipboard?.writeText(cleanCard).then(() => {
+        showToast(`Karta raqami nusxalandi: ${state.settings.cardNumber}`, 'info');
+      }).catch(() => {
+        showToast(`Karta: ${state.settings.cardNumber}`, 'info');
+      });
+    }
+
+    function handleLaunchBankApp() {
+      copyCardNumber();
+      showToast('Bank ilovasi ochildi. To‘lovni o‘tkazib saytga qayting!', 'info');
+    }
+
+    function completePaymentAndAutoDownload() {
+      const appId = state.activePaymentAppId;
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+
+      const key = getActiveAccountKey();
+      const list = state.purchasesMap[key] || [];
+      if (!list.includes(appId)) {
+        list.push(appId);
+        state.purchasesMap[key] = list;
+        savePurchasesMap();
+      }
+
+      closeModal('paymentModal');
+      updatePurchaseCounters();
+      renderAppsGrid();
+      renderPurchasedView();
+
+      showToast(`To‘lov tasdiqlandi! "${app.name}" fayllari yuklanmoqda...`, 'success');
+
+      setTimeout(() => {
+        openAppDetail(appId);
+        downloadAllAppFiles(appId);
+      }, 380);
+    }
+
+    function renderPurchasedView() {
+      const container = document.getElementById('purchasedList');
+      const ownedIds = getActivePurchasedIds();
+      const ownedApps = state.apps.filter(a => ownedIds.includes(a.id));
+
+      if (ownedApps.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full liquid-glass rounded-3xl p-10 text-center space-y-3">
+            <p class="font-bold text-lg text-[#f5f5f7]">Hozircha sotib olingan ilovalar yo‘q</p>
+            <p class="text-sm text-[#9aa1ad]">Katalogdan kerakli MacBook ilovasini tanlab xarid qiling.</p>
+            <button type="button" onclick="switchView('store')" class="liquid-btn px-5 py-2.5 rounded-xl bg-white text-[#0b0c0f] hover:bg-[#dadde3] text-sm font-bold">
+              Katalogga o‘tish
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = ownedApps.map(app => `
+        <div class="liquid-glass rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <img src="${app.image}" alt="${app.name}" class="w-16 h-16 rounded-2xl object-cover border border-white/15 shrink-0" />
+            <div class="min-w-0">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-400/15 text-sky-300 border border-sky-400/25">✓ Sotib olingan</span>
+              <h3 class="font-bold text-lg text-[#f5f5f7] truncate mt-1">${app.name}</h3>
+              <p class="text-xs text-[#9aa1ad]">${(app.files || []).length} ta fayl va video qo‘llanma</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 pt-2">
+            <button type="button" onclick="downloadAllAppFiles('${app.id}')" class="liquid-btn flex-1 py-2.5 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#0b0c0f] font-extrabold text-xs">
+              Barchasini yuklab olish
+            </button>
+            <button type="button" onclick="openAppDetail('${app.id}')" class="liquid-btn py-2.5 px-4 rounded-xl liquid-glass text-xs font-semibold text-[#f5f5f7]">
+              Fayllar va video
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* =====================================================================
+       9. SECURE ADMIN AUTHENTICATION & MANAGEMENT PANEL
+       ===================================================================== */
+    function openAdminGate() {
+      if (state.isAdminAuthenticated) {
+        openAdminDashboard();
+        return;
+      }
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminLoginError').classList.add('hidden');
+      openModal('adminLoginModal');
+      setTimeout(() => document.getElementById('adminPasswordInput').focus(), 100);
+    }
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('adminLoginError');
+
+      if (Date.now() < state.lockoutUntil) {
+        const sec = Math.ceil((state.lockoutUntil - Date.now()) / 1000);
+        errEl.textContent = `${sec} soniyadan so‘ng qayta urining.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const inputPass = document.getElementById('adminPasswordInput').value;
+      const inputHash = await hashString(inputPass);
+      const storedHash = localStorage.getItem(STORAGE_KEYS.ADMIN_HASH);
+
+      if (inputHash === storedHash) {
+        state.isAdminAuthenticated = true;
+        state.loginAttempts = 0;
+        closeModal('adminLoginModal');
+        openAdminDashboard();
+        showToast('Admin panelga kirildi', 'success');
+      } else {
+        state.loginAttempts += 1;
+        if (state.loginAttempts >= 5) {
+          state.lockoutUntil = Date.now() + 30000;
+          errEl.textContent = 'Juda ko‘p xato urinish. 30 soniyaga bloklandi.';
+        } else {
+          errEl.textContent = 'Parol noto‘g‘ri.';
+        }
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      state.isAdminAuthenticated = false;
+      closeModal('adminDashboardModal');
+      showToast('Admin sessiyasi yopildi', 'info');
+    }
+
+    function openAdminDashboard() {
+      switchAdminTab('apps');
+      resetAppForm();
+      renderAdminAppsList();
+      loadSettingsIntoForm();
+      openModal('adminDashboardModal');
+    }
+
+    function switchAdminTab(tab) {
+      ['apps', 'settings', 'security'].forEach(t => {
+        const btn = document.getElementById('adminTab' + t.charAt(0).toUpperCase() + t.slice(1));
+        const panel = document.getElementById('adminPanel' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+          btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-[#0b0c0f]';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/5 text-[#dadde3]';
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    function resetAppForm() {
+      document.getElementById('editAppId').value = '';
+      document.getElementById('appFormHeading').textContent = 'Yangi ilova qo‘shish';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.getElementById('formAppName').value = '';
+      document.getElementById('formAppPrice').value = '';
+      document.getElementById('formAppCategory').value = 'Video';
+      document.getElementById('formAppCompat').value = 'Apple Silicon M1–M4 / Intel';
+      document.getElementById('formAppImage').value = '';
+      document.getElementById('formAppDesc').value = '';
+
+      state.builderFiles = [
+        { id: 'bf-' + Date.now() + '-1', name: 'Ilova_Ornatish_Fayli.dmg', type: 'O‘rnatish fayli', size: '2.1 GB', url: '' },
+        { id: 'bf-' + Date.now() + '-2', name: 'Ornatish_Video_Qollanma.mp4', type: 'Video qo‘llanma (HD)', size: '210 MB', url: '' }
+      ];
+      renderBundleBuilder();
+    }
+
+    function addFileRowToBuilder(defaultType = 'Qo‘shimcha fayl') {
+      const isVideo = defaultType.toLowerCase().includes('video');
+      state.builderFiles.push({
+        id: 'bf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        name: isVideo ? 'Yangi_Video_Qollanma.mp4' : 'Qoshimcha_Fayl.pkg',
+        type: defaultType,
+        size: isVideo ? '180 MB' : '95 MB',
+        url: ''
+      });
+      renderBundleBuilder();
+    }
+
+    function removeFileRowFromBuilder(fileId) {
+      if (state.builderFiles.length <= 1) {
+        showToast('Kamida 1 ta fayl bo‘lishi kerak', 'info');
+        return;
+      }
+      state.builderFiles = state.builderFiles.filter(f => f.id !== fileId);
+      renderBundleBuilder();
+    }
+
+    function updateBuilderField(fileId, key, val) {
+      const target = state.builderFiles.find(f => f.id === fileId);
+      if (target) target[key] = val;
+    }
+
+    function renderBundleBuilder() {
+      const container = document.getElementById('bundleBuilderList');
+      container.innerHTML = state.builderFiles.map((f, index) => `
+        <div class="p-3 rounded-xl bg-black/30 border border-white/10 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-[#dadde3]">Element #${index + 1}</span>
+            <button type="button" onclick="removeFileRowFromBuilder('${f.id}')" class="text-xs text-[#9aa1ad] hover:text-white font-semibold">
+              Olib tashlash ✕
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              required
+              value="${f.name.replace(/"/g, '&quot;')}"
+              oninput="updateBuilderField('${f.id}', 'name', this.value)"
+              placeholder="Fayl yoki video nomi"
+              class="liquid-input sm:col-span-2 px-3 py-2 rounded-lg text-xs"
+            />
+            <input
+              type="text"
+              value="${(f.size || '').replace(/"/g, '&quot;')}"
+              oninput="updateBuilderField('${f.id}', 'size', this.value)"
+              placeholder="Hajmi (250 MB)"
+              class="liquid-input px-3 py-2 rounded-lg text-xs"
+            />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              type="text"
+              value="${(f.type || '').replace(/"/g, '&quot;')}"
+              oninput="updateBuilderField('${f.id}', 'type', this.value)"
+              placeholder="Turi (O‘rnatish fayli / Video qo‘llanma)"
+              class="liquid-input px-3 py-2 rounded-lg text-xs"
+            />
+            <input
+              type="text"
+              value="${(f.url || '').replace(/"/g, '&quot;')}"
+              oninput="updateBuilderField('${f.id}', 'url', this.value)"
+              placeholder="Yuklash havolasi (https://...)"
+              class="liquid-input px-3 py-2 rounded-lg text-xs"
+            />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function handleImageUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('formAppImage').value = reader.result;
+        showToast('Rasm yuklandi', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveAppFromAdmin(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editAppId').value;
+      const name = document.getElementById('formAppName').value.trim();
+      const price = Number(document.getElementById('formAppPrice').value);
+      const category = document.getElementById('formAppCategory').value;
+      const compatibility = document.getElementById('formAppCompat').value.trim() || 'Apple Silicon / Intel';
+      const rawImage = document.getElementById('formAppImage').value.trim();
+      const description = document.getElementById('formAppDesc').value.trim();
+
+      const initials = name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'MC';
+      const image = rawImage || createTitaniumIcon(initials, '#2a2d36', '#111318');
+
+      const cleanFiles = state.builderFiles
+        .filter(f => f.name.trim() !== '')
+        .map(f => ({
+          id: f.id,
+          name: f.name.trim(),
+          type: f.type.trim() || 'Fayl',
+          size: f.size.trim() || 'Arxiv',
+          url: (f.url || '').trim()
+        }));
+
+      if (editId) {
+        const idx = state.apps.findIndex(a => a.id === editId);
+        if (idx !== -1) {
+          state.apps[idx] = { ...state.apps[idx], name, price, category, compatibility, image, description, files: cleanFiles };
+          showToast(`"${name}" yangilandi!`, 'success');
+        }
+      } else {
+        state.apps.unshift({
+          id: 'app-' + Date.now(),
+          name,
+          price,
+          category,
+          compatibility,
+          image,
+          description,
+          files: cleanFiles
+        });
+        showToast(`"${name}" katalogga qo‘shildi!`, 'success');
+      }
+
+      saveAppsToStorage();
+      renderCategories();
+      renderAppsGrid();
+      renderAdminAppsList();
+      resetAppForm();
+    }
+
+    function editAppInAdmin(appId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+
+      document.getElementById('editAppId').value = app.id;
+      document.getElementById('appFormHeading').textContent = `Tahrirlash: ${app.name}`;
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('formAppName').value = app.name;
+      document.getElementById('formAppPrice').value = app.price;
+      document.getElementById('formAppCategory').value = app.category;
+      document.getElementById('formAppCompat').value = app.compatibility;
+      document.getElementById('formAppImage').value = app.image;
+      document.getElementById('formAppDesc').value = app.description;
+
+      state.builderFiles = JSON.parse(JSON.stringify(app.files || []));
+      if (state.builderFiles.length === 0) addFileRowToBuilder('O‘rnatish fayli');
+      renderBundleBuilder();
+    }
+
+    function deleteAppInAdmin(appId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+      state.apps = state.apps.filter(a => a.id !== appId);
+      saveAppsToStorage();
+      renderCategories();
+      renderAppsGrid();
+      renderAdminAppsList();
+      showToast(`"${app.name}" o‘chirildi`, 'info');
+    }
+
+    function renderAdminAppsList() {
+      document.getElementById('adminAppsCount').textContent = state.apps.length;
+      const list = document.getElementById('adminAppsList');
+      list.innerHTML = state.apps.map(app => `
+        <div class="liquid-glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="${app.image}" alt="${app.name}" class="w-12 h-12 rounded-xl object-cover shrink-0" />
+            <div class="min-w-0">
+              <p class="font-bold text-sm text-[#f5f5f7] truncate">${app.name}</p>
+              <p class="text-xs text-[#9aa1ad] font-semibold">${formatPrice(app.price)} • ${(app.files || []).length} ta fayl</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="editAppInAdmin('${app.id}')" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-[#f5f5f7] text-xs font-semibold hover:bg-white/20">
+              Tahrirlash
+            </button>
+            <button type="button" onclick="deleteAppInAdmin('${app.id}')" class="px-2.5 py-1.5 rounded-lg bg-white/5 text-[#9aa1ad] hover:text-white text-xs font-semibold hover:bg-white/15">
+              O‘chirish
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function loadSettingsIntoForm() {
+      document.getElementById('setSiteName').value = state.settings.siteName;
+      document.getElementById('setSiteTagline').value = state.settings.tagline;
+      document.getElementById('setCardNumber').value = state.settings.cardNumber;
+      document.getElementById('setCardOwner').value = state.settings.cardOwner;
+      document.getElementById('setTelegramUrl').value = state.settings.telegramUrl;
+    }
+
+    function saveSiteSettings(e) {
+      e.preventDefault();
+      state.settings = {
+        siteName: document.getElementById('setSiteName').value.trim() || 'AuraMac',
+        tagline: document.getElementById('setSiteTagline').value.trim(),
+        cardNumber: document.getElementById('setCardNumber').value.trim(),
+        cardOwner: document.getElementById('setCardOwner').value.trim().toUpperCase(),
+        telegramUrl: document.getElementById('setTelegramUrl').value.trim() || 'https://t.me/'
+      };
+      saveSettingsToStorage();
+      applySettingsToUI();
+      showToast('Sayt nomi va karta raqami saqlandi!', 'success');
+    }
+
+    async function changeAdminPassword(e) {
+      e.preventDefault();
+      const cur = document.getElementById('secCurrentPass').value;
+      const next = document.getElementById('secNewPass').value;
+      const conf = document.getElementById('secConfirmPass').value;
+
+      const curHash = await hashString(cur);
+      const storedHash = localStorage.getItem(STORAGE_KEYS.ADMIN_HASH);
+
+      if (curHash !== storedHash) {
+        showToast('Amaldagi parol noto‘g‘ri!', 'error');
+        return;
+      }
+      if (next !== conf) {
+        showToast('Yangi parollar mos kelmadi!', 'error');
+        return;
+      }
+
+      const newHash = await hashString(next);
+      localStorage.setItem(STORAGE_KEYS.ADMIN_HASH, newHash);
+      document.getElementById('secCurrentPass').value = '';
+      document.getElementById('secNewPass').value = '';
+      document.getElementById('secConfirmPass').value = '';
+      showToast('Admin paroli muvaffaqiyatli yangilandi!', 'success');
+    }
+
+    function resetDemoCatalog() {
+      state.apps = JSON.parse(JSON.stringify(DEFAULT_APPS));
+      saveAppsToStorage();
+      renderCategories();
+      renderAppsGrid();
+      renderAdminAppsList();
+      showToast('Boshlang‘ich 6 ta ilova tiklandi', 'info');
+    }
+
+    /* =====================================================================
+       10. MODAL & TOAST HELPERS
+       ===================================================================== */
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    ['googleAuthModal', 'appDetailModal', 'paymentModal', 'adminLoginModal', 'adminDashboardModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) closeModal(id);
+      });
+    });
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const dotColor = type === 'success' ? 'bg-sky-400' : 'bg-[#dadde3]';
+      const toast = document.createElement('div');
+      toast.className = 'liquid-glass-elevated animate-modal pointer-events-auto rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold flex items-center gap-2.5 border border-white/20';
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+        <span class="text-[#f5f5f7]">${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3400);
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
